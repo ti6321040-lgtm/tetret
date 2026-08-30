@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=yes">
+    <title>Секретный сейф паролей</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.2.0/crypto-js.min.js"></script>
+    <style>
+        :root{
+            --bg: #f4f7fc;
+            --surface: #ffffff;
+            --surface2: #eef2f7;
+            --text: #1e2b3c;
+            --text-muted: #5f6c80;
+            --primary: #4f6ef7;
+            --primary-hover: #3b5bdb;
+            --danger: #e04f5f;
+            --border: #d9e1ec;
+            --shadow: 0 12px 30px rgba(0,0,0,0.06);
+            --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            --radius: 20px;
+        }
+        body.dark{
+            --bg: #0d111c;
+            --surface: #161d2e;
+            --surface2: #1f293d;
+            --text: #e7ecf5;
+            --text-muted: #9aa8c7;
+            --primary: #6d8dff;
+            --primary-hover: #8ba5ff;
+            --danger: #ff6b7a;
+            --border: #2d3853;
+            --shadow: 0 14px 34px rgba(0,0,0,0.5);
+        }
+        *{
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+        body{
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            transition: background var(--transition), color var(--transition);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        .app-container{
+            width: 100%;
+            max-width: 900px;
+            background: var(--surface);
+            border-radius: 32px;
+            box-shadow: var(--shadow);
+            overflow: hidden;
+            transition: background var(--transition), box-shadow var(--transition);
+            animation: fadeSlide 0.35s ease;
+        }
+        @keyframes fadeSlide{
+            from{opacity: 0; transform: translateY(18px);}
+            to{opacity: 1; transform: translateY(0);}
+        }
+        header{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 20px 24px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .brand{
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 1.4rem;
+            letter-spacing: -0.02em;
+            color: var(--primary);
+        }
+        .brand i{
+            font-size: 1.7rem;
+        }
+        .header-actions{
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .icon-btn{
+            background: var(--surface2);
+            border: none;
+            width: 42px;
+            height: 42px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1.2rem;
+            color: var(--text-muted);
+            transition: background var(--transition), color var(--transition), transform 0.1s;
+        }
+        .icon-btn:hover{
+            background: var(--primary);
+            color: white;
+        }
+        .icon-btn:active{
+            transform: scale(0.92);
+        }
+        .vault-main{
+            padding: 22px 20px;
+            min-height: 420px;
+        }
+        .tabs-scroll{
+            display: flex;
+            gap: 10px;
+            overflow-x: auto;
+            padding-bottom: 8px;
+            margin-bottom: 18px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--primary) transparent;
+            -webkit-overflow-scrolling: touch;
+        }
+        .tabs-scroll::-webkit-scrollbar{
+            height: 4px;
+        }
+        .tabs-scroll::-webkit-scrollbar-thumb{
+            background: var(--primary);
+            border-radius: 10px;
+        }
+        .tab-item{
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--surface2);
+            padding: 10px 18px;
+            border-radius: 40px;
+            white-space: nowrap;
+            cursor: pointer;
+            font-weight: 500;
+            transition: background var(--transition), transform 0.1s;
+            border: 1px solid transparent;
+            color: var(--text-muted);
+            position: relative;
+        }
+        .tab-item.active{
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        .tab-item:active{
+            transform: scale(0.96);
+        }
+        .tab-close{
+            background: transparent;
+            border: none;
+            color: inherit;
+            cursor: pointer;
+            font-size: 0.8rem;
+            opacity: 0.7;
+            padding: 2px;
+        }
+        .tab-close:hover{
+            opacity: 1;
+        }
+        .add-tab-btn{
+            background: transparent;
+            border: 2px dashed var(--border);
+            border-radius: 40px;
+            width: 46px;
+            height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: all var(--transition);
+            flex-shrink: 0;
+        }
+        .add-tab-btn:hover{
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+        .password-section{
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .section-header{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .section-title{
+            font-weight: 600;
+            font-size: 1.1rem;
+        }
+        .add-password-btn{
+            background: var(--primary);
+            border: none;
+            color: white;
+            padding: 10px 18px;
+            border-radius: 30px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: background var(--transition);
+            font-size: 0.95rem;
+        }
+        .add-password-btn:hover{
+            background: var(--primary-hover);
+        }
+        .password-list{
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .password-card{
+            background: var(--surface2);
+            border-radius: 20px;
+            padding: 16px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            transition: background var(--transition), transform 0.2s;
+            animation: fadeSlide 0.25s ease;
+            border: 1px solid var(--border);
+        }
+        .password-card:hover{
+            transform: translateY(-2px);
+            background: var(--surface);
+        }
+        .credential-info{
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 150px;
+            flex: 1;
+        }
+        .service-name{
+            font-weight: 700;
+            font-size: 1.05rem;
+        }
+        .login-row, .pass-row{
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-muted);
+            word-break: break-all;
+        }
+        .secret-password{
+            letter-spacing: 2px;
+            font-weight: 500;
+        }
+        .card-actions{
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .mini-btn{
+            background: var(--surface);
+            border: 1px solid var(--border);
+            width: 34px;
+            height: 34px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            transition: all var(--transition);
+        }
+        .mini-btn:hover{
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        .modal-overlay{
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.5);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 1000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+        .modal-overlay.active{
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .modal{
+            background: var(--surface);
+            width: 100%;
+            max-width: 440px;
+            border-radius: 28px;
+            padding: 24px;
+            box-shadow: var(--shadow);
+            transform: translateY(20px) scale(0.96);
+            transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.4, 1);
+        }
+        .modal-overlay.active .modal{
+            transform: translateY(0) scale(1);
+        }
+        .modal-header{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+        .modal-title{
+            font-size: 1.3rem;
+            font-weight: 700;
+        }
+        .modal-close{
+            background: none;
+            border: none;
+            font-size: 1.4rem;
+            cursor: pointer;
+            color: var(--text-muted);
+        }
+        .form-group{
+            margin-bottom: 16px;
+            position: relative;
+        }
+        .form-group label{
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 6px;
+            color: var(--text-muted);
+        }
+        .form-group input, .form-group textarea{
+            width: 100%;
+            padding: 14px 16px;
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            color: var(--text);
+            font-size: 0.95rem;
+            transition: border var(--transition);
+        }
+        .form-group input:focus, .form-group textarea:focus{
+            outline: none;
+            border-color: var(--primary);
+        }
+        .password-generate-wrap{
+            position: relative;
+        }
+        .generate-btn{
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            width: 38px;
+            height: 38px;
+            border-radius: 12px;
+            cursor: pointer;
+            color: var(--primary);
+            font-size: 1.1rem;
+        }
+        .modal-footer{
+            display: flex;
+            gap: 12px;
+            margin-top: 24px;
+        }
+        .btn-primary, .btn-secondary{
+            flex: 1;
+            padding: 14px;
+            border-radius: 18px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            transition: background var(--transition);
+        }
+        .btn-primary{
+            background: var(--primary);
+            color: white;
+        }
+        .btn-primary:hover{
+            background: var(--primary-hover);
+        }
+        .btn-secondary{
+            background: var(--surface2);
+            color: var(--text);
+        }
+        .toast{
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--text);
+            color: var(--bg);
+            padding: 12px 24px;
+            border-radius: 40px;
+            font-weight: 600;
+            z-index: 2000;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s, transform 0.3s;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.2);
+        }
+        .toast.show{
+            opacity: 1;
+            transform: translateX(-50%) translateY(-8px);
+        }
+        .empty-state{
+            text-align: center;
+            color: var(--text-muted);
+            padding: 30px 10px;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body>
+    <div id="app" class="app-container"></div>
+
+    <div id="toast" class="toast">Скопировано!</div>
+
+    <script>
+        (function(){
+            const app = document.getElementById('app');
+            const toastEl = document.getElementById('toast');
+            let masterPasswordHash = localStorage.getItem('vault_master_hash') || null;
+            let encryptedData = localStorage.getItem('vault_encrypted_data') || null;
+            let currentPassword = null;
+            let decryptedVault = { tabs: [], passwords: [] };
+            let activeTabId = null;
+            let darkMode = localStorage.getItem('vault_dark_mode') === '1';
+
+            function applyTheme(){
+                if(darkMode) document.body.classList.add('dark');
+                else document.body.classList.remove('dark');
+                localStorage.setItem('vault_dark_mode', darkMode ? '1' : '0');
+            }
+            applyTheme();
+
+            function toast(message){
+                toastEl.textContent = message;
+                toastEl.classList.add('show');
+                setTimeout(()=> toastEl.classList.remove('show'), 1500);
+            }
+
+            function generateStrongPassword(length = 16){
+                const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*()_+-=[]{}|;:,.<>?';
+                const array = new Uint8Array(length);
+                crypto.getRandomValues(array);
+                return Array.from(array, byte => chars[byte % chars.length]).join('');
+            }
+
+            function encryptData(){
+                if(!currentPassword) return;
+                const json = JSON.stringify(decryptedVault);
+                const encrypted = CryptoJS.AES.encrypt(json, currentPassword).toString();
+                localStorage.setItem('vault_encrypted_data', encrypted);
+                const hash = CryptoJS.SHA256(currentPassword).toString();
+                localStorage.setItem('vault_master_hash', hash);
+                masterPasswordHash = hash;
+            }
+
+            function decryptData(password){
+                if(!encryptedData) return true;
+                try{
+                    const hash = CryptoJS.SHA256(password).toString();
+                    if(masterPasswordHash && hash !== masterPasswordHash) return false;
+                    const bytes = CryptoJS.AES.decrypt(encryptedData, password);
+                    const decrypted = bytes.toString(CryptoJS.enc.Utf8);
+                    if(!decrypted) return false;
+                    decryptedVault = JSON.parse(decrypted);
+                    if(!decryptedVault.tabs) decryptedVault.tabs = [];
+                    if(!decryptedVault.passwords) decryptedVault.passwords = [];
+                    if(decryptedVault.tabs.length === 0){
+                        decryptedVault.tabs.push({ id: 'tab_' + Date.now(), name: 'Общие' });
+                    }
+                    activeTabId = decryptedVault.tabs[0].id;
+                    currentPassword = password;
+                    return true;
+                }catch(e){
+                    return false;
+                }
+            }
+
+            function setupNewVault(password){
+                decryptedVault = { tabs: [{ id: 'tab_' + Date.now(), name: 'Общие' }], passwords: [] };
+                activeTabId = decryptedVault.tabs[0].id;
+                currentPassword = password;
+                encryptData();
+            }
+
+            function renderLogin(){
+                app.innerHTML = `
+                    <div style="padding: 32px 24px; text-align: center;">
+                        <div style="font-size: 3.5rem; color: var(--primary); margin-bottom: 16px;"><i class="fas fa-vault"></i></div>
+                        <h2 style="margin-bottom: 8px;">${masterPasswordHash ? 'Вход в сейф' : 'Создание мастер-пароля'}</h2>
+                        <p style="color: var(--text-muted); margin-bottom: 24px;">${masterPasswordHash ? 'Введите ваш мастер-пароль' : 'Придумайте надёжный мастер-пароль'}</p>
+                        <div class="form-group" style="max-width: 320px; margin: 0 auto 20px;">
+                            <input type="password" id="masterInput" placeholder="Мастер-пароль" autocomplete="off" style="text-align:center;">
+                        </div>
+                        <button class="btn-primary" id="loginBtn" style="max-width: 320px;">${masterPasswordHash ? 'Войти' : 'Создать сейф'}</button>
+                    </div>
+                `;
+                document.getElementById('loginBtn').addEventListener('click', ()=>{
+                    const pass = document.getElementById('masterInput').value.trim();
+                    if(!pass){
+                        toast('Введите пароль');
+                        return;
+                    }
+                    if(masterPasswordHash){
+                        if(decryptData(pass)){
+                            renderVault();
+                        } else {
+                            toast('Неверный мастер-пароль');
+                            alert('Неверный мастер-пароль');
+                        }
+                    } else {
+                        setupNewVault(pass);
+                        renderVault();
+                    }
+                });
+                document.getElementById('masterInput').addEventListener('keypress', e=>{
+                    if(e.key === 'Enter') document.getElementById('loginBtn').click();
+                });
+            }
+
+            function renderVault(){
+                if(!currentPassword) return;
+                const tabs = decryptedVault.tabs;
+                if(!activeTabId || !tabs.find(t=>t.id===activeTabId)){
+                    activeTabId = tabs.length ? tabs[0].id : null;
+                }
+                const activeTab = tabs.find(t=>t.id===activeTabId) || tabs[0];
+                const passwords = decryptedVault.passwords.filter(p=>p.tabId===activeTabId);
+                
+                app.innerHTML = `
+                    <header>
+                        <div class="brand"><i class="fas fa-shield-alt"></i> Сейф</div>
+                        <div class="header-actions">
+                            <button class="icon-btn" id="themeToggle" title="Переключить тему"><i class="fas ${darkMode ? 'fa-sun' : 'fa-moon'}"></i></button>
+                            <button class="icon-btn" id="lockBtn" title="Заблокировать"><i class="fas fa-lock"></i></button>
+                        </div>
+                    </header>
+                    <div class="vault-main">
+                        <div class="tabs-scroll" id="tabsContainer">
+                            ${tabs.map(tab=>`
+                                <div class="tab-item ${tab.id===activeTabId?'active':''}" data-tab-id="${tab.id}">
+                                    <span>${tab.name}</span>
+                                    ${tab.id!==activeTabId ? `<button class="tab-close" data-close-tab="${tab.id}"><i class="fas fa-times"></i></button>` : ''}
+                                </div>
+                            `).join('')}
+                            <button class="add-tab-btn" id="addTabBtn" title="Новая вкладка"><i class="fas fa-plus"></i></button>
+                        </div>
+                        <div class="password-section">
+                            <div class="section-header">
+                                <div class="section-title">${activeTab ? activeTab.name : ''}</div>
+                                <button class="add-password-btn" id="addPasswordBtn"><i class="fas fa-plus-circle"></i> Добавить пароль</button>
+                            </div>
+                            <div class="password-list" id="passwordList">
+                                ${passwords.length===0 ? '<div class="empty-state"><i class="fas fa-lock-open" style="font-size:2rem; margin-bottom:8px;"></i><br>Нет сохранённых паролей</div>' : 
+                                passwords.map(p=>`
+                                    <div class="password-card" data-password-id="${p.id}">
+                                        <div class="credential-info">
+                                            <div class="service-name">${p.service}</div>
+                                            <div class="login-row"><i class="fas fa-user"></i> <span>${p.login}</span> <button class="mini-btn copy-login" data-copy="${p.login}"><i class="fas fa-copy"></i></button></div>
+                                            <div class="pass-row"><i class="fas fa-key"></i> <span class="secret-password" data-password-text="${p.password}">••••••••</span> <button class="mini-btn toggle-pass" data-id="${p.id}"><i class="fas fa-eye"></i></button> <button class="mini-btn copy-pass" data-copy="${p.password}"><i class="fas fa-copy"></i></button></div>
+                                            ${p.description ? `<div style="font-size:0.8rem; color:var(--text-muted); margin-top:4px;"><i class="fas fa-comment"></i> ${p.description}</div>` : ''}
+                                        </div>
+                                        <div class="card-actions">
+                                            <button class="mini-btn delete-password" data-delete="${p.id}"><i class="fas fa-trash-alt"></i></button>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-overlay" id="modalOverlay"></div>
+                `;
+
+                document.getElementById('themeToggle').addEventListener('click', ()=>{
+                    darkMode = !darkMode;
+                    applyTheme();
+                    renderVault();
+                });
+                document.getElementById('lockBtn').addEventListener('click', ()=>{
+                    currentPassword = null;
+                    renderLogin();
+                });
+
+                document.getElementById('tabsContainer').addEventListener('click', (e)=>{
+                    const tabItem = e.target.closest('.tab-item');
+                    if(tabItem){
+                        const tabId = tabItem.dataset.tabId;
+                        if(tabId){
+                            activeTabId = tabId;
+                            renderVault();
+                        }
+                    }
+                    const closeBtn = e.target.closest('[data-close-tab]');
+                    if(closeBtn){
+                        const tabId = closeBtn.dataset.closeTab;
+                        if(confirm('Удалить вкладку и все её пароли?')){
+                            decryptedVault.passwords = decryptedVault.passwords.filter(p=>p.tabId!==tabId);
+                            decryptedVault.tabs = decryptedVault.tabs.filter(t=>t.id!==tabId);
+                            if(activeTabId===tabId) activeTabId = decryptedVault.tabs[0]?.id || null;
+                            encryptData();
+                            renderVault();
+                        }
+                    }
+                });
+
+                document.getElementById('addTabBtn').addEventListener('click', openAddTabModal);
+                document.getElementById('addPasswordBtn').addEventListener('click', openAddPasswordModal);
+
+                document.addEventListener('click', function(e){
+                    if(e.target.closest('.toggle-pass')){
+                        const id = e.target.closest('.toggle-pass').dataset.id;
+                        const passSpan = document.querySelector(`[data-password-text="${id}"]`) || e.target.closest('.pass-row').querySelector('.secret-password');
+                        if(!passSpan) return;
+                        const current = passSpan.textContent;
+                        if(current === '••••••••'){
+                            const real = passSpan.dataset.passwordText;
+                            passSpan.textContent = real;
+                            e.target.closest('.toggle-pass').innerHTML = '<i class="fas fa-eye-slash"></i>';
+                        } else {
+                            passSpan.textContent = '••••••••';
+                            e.target.closest('.toggle-pass').innerHTML = '<i class="fas fa-eye"></i>';
+                        }
+                    }
+                    if(e.target.closest('.copy-login') || e.target.closest('.copy-pass')){
+                        const btn = e.target.closest('.copy-login') || e.target.closest('.copy-pass');
+                        const text = btn.dataset.copy;
+                        navigator.clipboard.writeText(text).then(()=> toast('Скопировано!'));
+                    }
+                    if(e.target.closest('.delete-password')){
+                        const id = e.target.closest('.delete-password').dataset.delete;
+                        if(confirm('Удалить этот пароль?')){
+                            decryptedVault.passwords = decryptedVault.passwords.filter(p=>p.id!==id);
+                            encryptData();
+                            renderVault();
+                        }
+                    }
+                });
+            }
+
+            function openAddTabModal(){
+                const overlay = document.getElementById('modalOverlay');
+                overlay.innerHTML = `
+                    <div class="modal">
+                        <div class="modal-header">
+                            <span class="modal-title">Новая вкладка</span>
+                            <button class="modal-close" id="modalClose"><i class="fas fa-times"></i></button>
+                        </div>
+                        <div class="form-group">
+                            <label>Название</label>
+                            <input type="text" id="tabNameInput" placeholder="Например: Соцсети">
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn-secondary" id="modalCancel">Отмена</button>
+                            <button class="btn-primary" id="tabSave">Создать</button>
+                        </div>
+                    </div>
+                `;
+                overlay.classList.add('active');
+                document.getElementById('modalClose').onclick = closeModal;
+                document.getElementById('modalCancel').onclick = closeModal;
+                document.getElementById('tabSave').onclick = ()=>{
+                    const name = document.getElementById('tabNameInput').value.trim();
+                    if(!name) return toast('Введите название');
+                    decryptedVault.tabs.push({ id: 'tab_' + Date.now(), name: name });
+                    activeTabId = decryptedVault.tabs[decryptedVault.tabs.length-1].id;
+                    encryptData();
+                    closeModal();
+                    renderVault();
+                };
+            }
+
+            function openAddPasswordModal(){
+                const overlay = document.getElementById('modalOverlay');
+                overlay.innerHTML = `
+                    <div class="modal">
+                        <div class="modal-header">
+                            <span class="modal-title">Добавить пароль</span>
+                            <button class="modal-close" id="modalClose"><i class="fas fa-times"></i></button>
+                        </div>
+                        <div class="form-group">
+                            <label>Сервис</label>
+                            <input type="text" id="serviceInput" placeholder="Google, VK, GitHub...">
+                        </div>
+                        <div class="form-group">
+                            <label>Логин / Email</label>
+                            <input type="text" id="loginInput" placeholder="user@example.com">
+                        </div>
+                        <div class="form-group password-generate-wrap">
+                            <label>Пароль</label>
+                            <input type="text" id="passwordInput" placeholder="Нажмите кубик для генерации">
+                            <button class="generate-btn" id="generateBtn" type="button" title="Сгенерировать"><i class="fas fa-dice"></i></button>
+                        </div>
+                        <div class="form-group">
+                            <label>Описание</label>
+                            <textarea id="descriptionInput" rows="2" placeholder="Дополнительно..."></textarea>
+                        </div>
+                        <div class="modal-footer">
+                            <button class="btn-secondary" id="modalCancel">Отмена</button>
+                            <button class="btn-primary" id="passwordSave">Сохранить</button>
+                        </div>
+                    </div>
+                `;
+                overlay.classList.add('active');
+                document.getElementById('modalClose').onclick = closeModal;
+                document.getElementById('modalCancel').onclick = closeModal;
+                document.getElementById('generateBtn').onclick = ()=>{
+                    document.getElementById('passwordInput').value = generateStrongPassword(16);
+                };
+                document.getElementById('passwordSave').onclick = ()=>{
+                    const service = document.getElementById('serviceInput').value.trim();
+                    const login = document.getElementById('loginInput').value.trim();
+                    const password = document.getElementById('passwordInput').value.trim();
+                    const description = document.getElementById('descriptionInput').value.trim();
+                    if(!service) return toast('Укажите сервис');
+                    decryptedVault.passwords.push({
+                        id: 'pass_' + Date.now(),
+                        tabId: activeTabId,
+                        service, login, password, description
+                    });
+                    encryptData();
+                    closeModal();
+                    renderVault();
+                };
+            }
+
+            function closeModal(){
+                const overlay = document.getElementById('modalOverlay');
+                if(overlay) overlay.classList.remove('active');
+            }
+
+            if(masterPasswordHash && encryptedData){
+                renderLogin();
+            } else if(!masterPasswordHash && !encryptedData){
+                renderLogin();
+            } else {
+                renderLogin();
+            }
+        })();
+    </script>
+</body>
+</html>
